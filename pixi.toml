@@ -1,0 +1,13 @@
+[workspace]
+authors = ["Matthias De Smet <11850640+matthdsm@users.noreply.github.com>"]
+channels = ['conda-forge', 'bioconda']
+name = "ccnv-bench"
+platforms = ['osx-arm64']
+version = "0.1.0"
+
+[tasks]
+
+[dependencies]
+nextflow = ">=26.10.7,<27"
+nf-core = ">=4.2.2,<5"
+nf-test = ">=0.9.5,<0.10"
