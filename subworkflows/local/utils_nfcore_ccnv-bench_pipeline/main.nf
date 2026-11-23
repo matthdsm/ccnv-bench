@@ -4,80 +4,71 @@
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    IMPORT FUNCTIONS / MODULES / SUBWORKFLOWS
+IMPORT FUNCTIONS / MODULES / SUBWORKFLOWS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-*/
+ */
 
-include { UTILS_NFSCHEMA_PLUGIN     } from '../../nf-core/utils_nfschema_plugin'
-include { paramsSummaryMap          } from 'plugin/nf-schema'
-include { samplesheetToList         } from 'plugin/nf-schema'
-include { paramsHelp                } from 'plugin/nf-schema'
-include { completionSummary         } from '../../nf-core/utils_nfcore_pipeline'
-include { UTILS_NFCORE_PIPELINE     } from '../../nf-core/utils_nfcore_pipeline'
-include { UTILS_NEXTFLOW_PIPELINE   } from '../../nf-core/utils_nextflow_pipeline'
+include { UTILS_NFSCHEMA_PLUGIN } from '../../nf-core/utils_nfschema_plugin'
+include { samplesheetToList } from 'plugin/nf-schema'
+include { completionSummary } from '../../nf-core/utils_nfcore_pipeline'
+include { UTILS_NFCORE_PIPELINE } from '../../nf-core/utils_nfcore_pipeline'
+include { UTILS_NEXTFLOW_PIPELINE } from '../../nf-core/utils_nextflow_pipeline'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    SUBWORKFLOW TO INITIALISE PIPELINE
+SUBWORKFLOW TO INITIALISE PIPELINE
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-*/
+ */
 
 workflow PIPELINE_INITIALISATION {
-
     take:
-    version           // boolean: Display version and exit
-    validate_params   // boolean: Boolean whether to validate parameters against the schema at runtime
-    monochrome_logs   // boolean: Do not use coloured log outputs
+    version // boolean: Display version and exit
+    validate_params // boolean: Boolean whether to validate parameters against the schema at runtime
+    _monochrome_logs // boolean: Do not use coloured log outputs
     nextflow_cli_args //   array: List of positional nextflow CLI args
-    outdir            //  string: The output directory where the results will be saved
-    input             //  string: Path to input samplesheet
-    help              // boolean: Display help message and exit
-    help_full         // boolean: Show the full help message
-    show_hidden       // boolean: Show hidden parameters in the help message
+    outdir //  string: The output directory where the results will be saved
+    input //  string: Path to input samplesheet
+    help // boolean: Display help message and exit
+    help_full // boolean: Show the full help message
+    show_hidden // boolean: Show hidden parameters in the help message
 
     main:
 
-    ch_versions = channel.empty()
+    def ch_versions = channel.empty()
 
     //
     // Print version and exit if required and dump pipeline parameters to JSON file
     //
-    UTILS_NEXTFLOW_PIPELINE (
+    UTILS_NEXTFLOW_PIPELINE(
         version,
         true,
         outdir,
-        workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1
+        workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1,
     )
 
     //
     // Validate parameters and generate parameter summary to stdout
     //
 
-    def before_text = ""
-    def after_text = ""
-    if (monochrome_logs) {
-        before_text = before_text.replaceAll(/\033\[[0-9;]*m/, '')
-    }
+    def command = "nextflow run ${workflow.manifest.name} -profile docker --mode <train|predict> --input samplesheet.json --outdir <OUTDIR>"
 
-    command = "nextflow run ${workflow.manifest.name} -profile <docker/singularity/.../institute> --input samplesheet.csv --outdir <OUTDIR>"
-
-    UTILS_NFSCHEMA_PLUGIN (
+    UTILS_NFSCHEMA_PLUGIN(
         workflow,
         validate_params,
         null,
         help,
         help_full,
         show_hidden,
-        before_text,
-        after_text,
+        "",
+        "",
         command,
-        null
+        null,
     )
 
     //
     // Check config provided to the pipeline
     //
-    UTILS_NFCORE_PIPELINE (
+    UTILS_NFCORE_PIPELINE(
         nextflow_cli_args
     )
 
@@ -89,40 +80,22 @@ workflow PIPELINE_INITIALISATION {
     //
     // Create channel from input file provided through params.input
     //
-
-    channel
-        .fromList(samplesheetToList(input, "${projectDir}/assets/schema_input.json"))
-        .map {
-            meta, fastq_1, fastq_2 ->
-                if (!fastq_2) {
-                    return [ meta.id, meta + [ single_end:true ], [ fastq_1 ] ]
-                } else {
-                    return [ meta.id, meta + [ single_end:false ], [ fastq_1, fastq_2 ] ]
-                }
-        }
-        .groupTuple()
-        .map { samplesheet ->
-            validateInputSamplesheet(samplesheet)
-        }
-        .map {
-            meta, fastqs ->
-                return [ meta, fastqs.flatten() ]
-        }
-        .set { ch_samplesheet }
+    def raw_rows = samplesheetToList(input, "${projectDir}/assets/schema_input.json")
+    def validated_rows = validateInputSamplesheet(raw_rows)
+    def ch_samplesheet = channel.fromList(validated_rows)
 
     emit:
     samplesheet = ch_samplesheet
-    versions    = ch_versions
+    versions = ch_versions
 }
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    SUBWORKFLOW FOR PIPELINE COMPLETION
+SUBWORKFLOW FOR PIPELINE COMPLETION
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-*/
+ */
 
 workflow PIPELINE_COMPLETION {
-
     take:
     monochrome_logs // boolean: Disable ANSI colour codes in log output
 
@@ -134,47 +107,147 @@ workflow PIPELINE_COMPLETION {
     workflow.onComplete {
 
         completionSummary(monochrome_logs)
-
     }
 
     workflow.onError {
-        log.error "Pipeline failed. Please refer to troubleshooting docs for common issues: https://nf-co.re/docs/running/troubleshooting"
+        logErrorSummary()
     }
 }
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    FUNCTIONS
+FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-*/
+ */
+//
+// Log pipeline error details
+//
+def logErrorSummary() {
+    log.error("Pipeline failed. Please refer to troubleshooting docs for common issues: https://nf-co.re/docs/running/troubleshooting")
+    if (workflow?.errorMessage) {
+        log.error("Error message: ${workflow.errorMessage}")
+    }
+    if (workflow?.errorReport) {
+        log.error("Error report:\n${workflow.errorReport}")
+    }
+}
 //
 // Check and validate pipeline parameters
 //
 def validateInputParameters() {
     genomeExistsError()
+
+    if (!(params.mode in ['train', 'predict'])) {
+        error("Invalid or missing --mode '${params.mode}'. Must be 'train' or 'predict'.")
+    }
+
+    if (params.mode == 'predict') {
+        def missing_models = [
+            '--wcx_model': params.wcx_model,
+            '--ccnv_model': params.ccnv_model,
+            '--preface_model': params.preface_model,
+        ].findAll { entry -> !entry.value }.keySet()
+        if (missing_models) {
+            error("Mode 'predict' requires pre-trained models: ${missing_models.join(', ')}")
+        }
+        if (params.mappability || params.gc) {
+            log.warn("Parameters --mappability and --gc are used only in 'train' mode and are not forwarded to CCNV_PREDICT (which uses tracks embedded in --ccnv_model).")
+        }
+    }
+
+    if (params.mode == 'train' && (params.wcx_model || params.ccnv_model || params.preface_model)) {
+        log.warn("Pre-trained model parameters (--wcx_model, --ccnv_model, --preface_model) are ignored in 'train' mode.")
+    }
+
+    if (params.fasta) {
+        def fai_path = params.fasta_fai ?: "${params.fasta}.fai"
+        if (!file(fai_path).exists()) {
+            error("FASTA index not found at '${fai_path}'; run 'samtools faidx' or provide --fasta_fai.")
+        }
+    }
+
+    if (workflow.profile.tokenize(',').intersect(['conda', 'mamba', 'singularity', 'apptainer', 'podman', 'shifter', 'charliecloud']).size() >= 1) {
+        log.warn("Only Docker (-profile docker) is supported by this pipeline.")
+    }
 }
 
 //
-// Validate channels from input samplesheet
+// Validate and normalise samplesheet entries for BAM/CRAM inputs
 //
-def validateInputSamplesheet(input) {
-    def (metas, fastqs) = input[1..2]
+def validateInputSamplesheet(raw_rows) {
+    def reserved_ids = ['reference', 'wisecondorx_reference', 'ccnv_reference', 'preface_model']
+    def seen_read_names = []
 
-    // Check that multiple runs of the same sample are of the same datatype i.e. single-end / paired-end
-    def endedness_ok = metas.collect{ meta -> meta.single_end }.unique().size == 1
-    if (!endedness_ok) {
-        error("Please check input samplesheet -> Multiple runs of a sample must be of the same datatype i.e. single-end or paired-end: ${metas[0].id}")
+    def validated_rows = raw_rows.collect { row ->
+        def meta = row[0]
+        def reads = row[1]
+        def reads_index = row[2]
+        def sample_id = meta.id?.toString()
+
+        if (sample_id in reserved_ids) {
+            error("Sample ID '${sample_id}' conflicts with reserved pipeline reference identifier.")
+        }
+
+        def reads_name = reads.name
+        def index_name = reads_index.name
+        if (reads_name.endsWith('.bam')) {
+            if (!(index_name == "${reads_name}.bai" || index_name == "${reads_name}.csi")) {
+                error("BAM input '${reads_name}' for sample '${sample_id}' must be paired with '${reads_name}.bai' or '${reads_name}.csi' (got '${index_name}').")
+            }
+        }
+        else if (reads_name.endsWith('.cram')) {
+            if (index_name != "${reads_name}.crai") {
+                error("CRAM input '${reads_name}' for sample '${sample_id}' must be paired with '${reads_name}.crai' (got '${index_name}').")
+            }
+            if (!params.fasta) {
+                error("CRAM input '${reads_name}' for sample '${sample_id}' requires --fasta.")
+            }
+        }
+        else {
+            error("Unsupported alignment format '${reads_name}' for sample '${sample_id}'. Expected .bam or .cram.")
+        }
+
+        if (params.mode == 'train') {
+            if (reads_name in seen_read_names) {
+                error("Duplicate alignment filename '${reads_name}' in train mode causes a staging collision in PREFACE_TRAIN. Rename or symlink files to unique basenames.")
+            }
+            seen_read_names.add(reads_name)
+        }
+
+        def clean_meta = [id: sample_id]
+        if (params.mode == 'train') {
+            def raw_sex = meta.sex instanceof String ? meta.sex.trim().toUpperCase() : null
+            if (raw_sex in ['M', 'F']) {
+                clean_meta.sex = raw_sex
+            }
+        }
+
+        [clean_meta, reads, reads_index]
     }
 
-    return [ metas[0], fastqs ]
+    if (params.mode == 'train') {
+        def n_total = validated_rows.size()
+        def n_male = validated_rows.count { row -> row[0].sex == 'M' }
+        def n_female = validated_rows.count { row -> row[0].sex == 'F' }
+        def n_unlabelled = n_total - n_male - n_female
+        log.info("Cohort summary (train mode): total=${n_total}, sex=M:${n_male}, sex=F:${n_female}, unlabelled:${n_unlabelled}")
+        if (n_total < 10) {
+            log.warn("Cohort has ${n_total} sample(s); WisecondorX newref and ccnv reference require at least 10 samples.")
+        }
+        else if (n_total < 100) {
+            log.warn("Cohort has ${n_total} sample(s); PREFACE defaults to --nfeat 50 and requires at least 50 male fetuses (typically >=100 mixed NIPS samples).")
+        }
+    }
+
+    return validated_rows
 }
 //
 // Get attribute from genome config file e.g. fasta
 //
 def getGenomeAttribute(attribute) {
     if (params.genomes && params.genome && params.genomes.containsKey(params.genome)) {
-        if (params.genomes[ params.genome ].containsKey(attribute)) {
-            return params.genomes[ params.genome ][ attribute ]
+        if (params.genomes[params.genome].containsKey(attribute)) {
+            return params.genomes[params.genome][attribute]
         }
     }
     return null
@@ -185,11 +258,7 @@ def getGenomeAttribute(attribute) {
 //
 def genomeExistsError() {
     if (params.genomes && params.genome && !params.genomes.containsKey(params.genome)) {
-        def error_string = "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n" +
-            "  Genome '${params.genome}' not found in any config files provided to the pipeline.\n" +
-            "  Currently, the available genome keys are:\n" +
-            "  ${params.genomes.keySet().join(", ")}\n" +
-            "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+        def error_string = "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n" + "  Genome '${params.genome}' not found in any config files provided to the pipeline.\n" + "  Currently, the available genome keys are:\n" + "  ${params.genomes.keySet().join(", ")}\n" + "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
         error(error_string)
     }
 }

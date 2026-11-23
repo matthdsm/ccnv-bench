@@ -10,18 +10,24 @@
             "type": "object",
             "fa_icon": "fas fa-terminal",
             "description": "Define where the pipeline should find input data and save output data.",
-            "required": ["input", "outdir"],
+            "required": ["input", "mode", "outdir"],
             "properties": {
                 "input": {
                     "type": "string",
                     "format": "file-path",
                     "exists": true,
                     "schema": "assets/schema_input.json",
-                    "mimetype": "text/csv",
-                    "pattern": "^\\S+\\.csv$",
-                    "description": "Path to comma-separated file containing information about the samples in the experiment.",
-                    "help_text": "You will need to create a design file with information about the samples in your experiment before running the pipeline. Use this parameter to specify its location. It has to be a comma-separated file with 3 columns, and a header row.",
+                    "mimetype": "text/plain",
+                    "pattern": "^\\S+\\.(csv|tsv|yaml|yml|json)$",
+                    "description": "Path to file containing information about the samples in the experiment.",
+                    "help_text": "You will need to create a design file with information about the samples in your experiment before running the pipeline. Use this parameter to specify its location.",
                     "fa_icon": "fas fa-file-csv"
+                },
+                "mode": {
+                    "type": "string",
+                    "enum": ["train", "predict"],
+                    "description": "Pipeline execution mode ('train' to build references and models, 'predict' to run per-sample inference).",
+                    "fa_icon": "fas fa-sliders-h"
                 },
                 "outdir": {
                     "type": "string",
@@ -41,16 +47,47 @@
                     "type": "string",
                     "description": "Name of iGenomes reference.",
                     "fa_icon": "fas fa-book",
-                    "help_text": "If using a reference genome configured in the pipeline using iGenomes, use this parameter to give the ID for the reference. This is then used to build the full paths for all required reference genome files e.g. `--genome GRCh38`. \n\nSee the [nf-core website docs](https://nf-co.re/usage/reference_genomes) for more details."
+                    "help_text": "If using a reference genome configured in the pipeline using iGenomes, use this parameter to give the ID for the reference. This is then used to build the full paths for all required reference genome files e.g. `--genome GRCh38`."
                 },
                 "fasta": {
                     "type": "string",
                     "format": "file-path",
                     "exists": true,
                     "mimetype": "text/plain",
-                    "pattern": "^\\S+\\.fn?a(sta)?(\\.gz)?$",
-                    "description": "Path to FASTA genome file.",
-                    "help_text": "This parameter is *mandatory* if `--genome` is not specified. If you don't have a BWA index available this will be generated for you automatically. Combine with `--save_reference` to save BWA index for future runs.",
+                    "pattern": "^\\S+\\.fn?a(sta)?$",
+                    "description": "Path to uncompressed reference genome FASTA file (required for CRAM inputs; default GC source for CCNV reference training when --gc is unset).",
+                    "fa_icon": "far fa-file-code"
+                },
+                "fasta_fai": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.fai$",
+                    "description": "Optional path to FASTA index (.fai); defaults to <fasta>.fai when omitted.",
+                    "fa_icon": "far fa-file-code"
+                },
+                "mappability": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.(bw|bigWig|bigwig)$",
+                    "description": "Optional mappability BigWig track for CCNV reference building in train mode.",
+                    "fa_icon": "fas fa-chart-area"
+                },
+                "gc": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.(bw|bigWig|bigwig|bed|bed\\.gz|bedgraph|bedgraph\\.gz|wig|wig\\.gz|tsv|txt|fn?a(sta)?)$",
+                    "description": "Optional GC content track for CCNV reference building in train mode; defaults to --fasta when omitted.",
+                    "fa_icon": "fas fa-percent"
+                },
+                "gc_index": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.(fai|tbi|csi)$",
+                    "description": "Optional index file for --gc (auto-detected if a sibling .fai, .tbi, or .csi file exists).",
                     "fa_icon": "far fa-file-code"
                 },
                 "igenomes_ignore": {
@@ -66,6 +103,38 @@
                     "fa_icon": "fas fa-ban",
                     "hidden": true,
                     "default": "s3://ngi-igenomes/igenomes/"
+                }
+            }
+        },
+        "model_options": {
+            "title": "Pre-trained model options",
+            "type": "object",
+            "fa_icon": "fas fa-brain",
+            "description": "Trained model and reference files required when running in predict mode.",
+            "properties": {
+                "wcx_model": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.npz$",
+                    "description": "Path to trained WisecondorX NIPT reference (.npz); required in predict mode.",
+                    "fa_icon": "far fa-file-code"
+                },
+                "ccnv_model": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.ccnv$",
+                    "description": "Path to trained prenatal CCNV reference (.ccnv); required in predict mode.",
+                    "fa_icon": "far fa-file-code"
+                },
+                "preface_model": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.onnx$",
+                    "description": "Path to trained PREFACE ONNX model (.onnx); required in predict mode.",
+                    "fa_icon": "far fa-file-code"
                 }
             }
         },
@@ -186,6 +255,9 @@
         },
         {
             "$ref": "#/$defs/reference_genome_options"
+        },
+        {
+            "$ref": "#/$defs/model_options"
         },
         {
             "$ref": "#/$defs/institutional_config_options"

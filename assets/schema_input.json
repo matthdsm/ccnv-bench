@@ -10,24 +10,31 @@
             "sample": {
                 "type": "string",
                 "pattern": "^\\S+$",
+                "unique": true,
+                "description": "Unique sample identifier without spaces.",
                 "errorMessage": "Sample name must be provided and cannot contain spaces",
                 "meta": ["id"]
             },
-            "fastq_1": {
+            "reads": {
                 "type": "string",
+                "pattern": "^\\S+\\.(b|cr)am$",
                 "format": "file-path",
-                "exists": true,
-                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.f(ast)?q\\.gz$",
-                "errorMessage": "FastQ file for reads 1 must be provided, cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'"
+                "exists": true
             },
-            "fastq_2": {
+            "reads_index": {
                 "type": "string",
+                "pattern": "^\\S+\\.(b|cr)am\\.(bai|csi|crai)$",
                 "format": "file-path",
-                "exists": true,
-                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.f(ast)?q\\.gz$",
-                "errorMessage": "FastQ file for reads 2 cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'"
+                "exists": true
+            },
+            "sex": {
+                "meta": ["sex"],
+                "type": "string",
+                "enum": ["M", "F"],
+                "description": "Optional fetal sex ('M' or 'F'); used only in train mode and ignored in predict mode.",
+                "errorMessage": "Fetal sex must be either 'M' or 'F' when provided."
             }
         },
-        "required": ["sample", "fastq_1"]
+        "required": ["sample", "reads", "reads_index"]
     }
 }
