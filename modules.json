@@ -23,12 +23,14 @@
                     "wisecondorx/convert": {
                         "branch": "master",
                         "git_sha": "83c6b728b05de66e111d2736ae07cf2df43e74c8",
-                        "installed_by": ["modules"]
+                        "installed_by": ["modules"],
+                        "patch": "modules/nf-core/wisecondorx/convert/wisecondorx-convert.diff"
                     },
                     "wisecondorx/newref": {
                         "branch": "master",
                         "git_sha": "83c6b728b05de66e111d2736ae07cf2df43e74c8",
-                        "installed_by": ["modules"]
+                        "installed_by": ["modules"],
+                        "patch": "modules/nf-core/wisecondorx/newref/wisecondorx-newref.diff"
                     },
                     "wisecondorx/predict": {
                         "branch": "master",

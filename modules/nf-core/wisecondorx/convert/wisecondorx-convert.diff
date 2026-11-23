@@ -1,0 +1,72 @@
+Changes in component 'nf-core/wisecondorx/convert'
+'modules/nf-core/wisecondorx/convert/environment.yml' is unchanged
+Changes in 'wisecondorx/convert/meta.yml':
+--- modules/nf-core/wisecondorx/convert/meta.yml
++++ modules/nf-core/wisecondorx/convert/meta.yml
+@@ -40,11 +40,6 @@
+         description: The reference FASTA file (mandatory when using CRAM files)
+         pattern: "*.{fasta,fa,fna}"
+         ontologies: []
+-  - - meta3:
+-        type: map
+-        description: |
+-          Groovy Map containing reference fasta index meta information
+-          e.g. [ id:'test' ]
+     - fasta_fai:
+         type: file
+         description: The index of the reference FASTA file (mandatory when using CRAM files)
+
+Changes in 'wisecondorx/convert/main.nf':
+--- modules/nf-core/wisecondorx/convert/main.nf
++++ modules/nf-core/wisecondorx/convert/main.nf
+@@ -12,8 +12,7 @@
+ 
+     input:
+     tuple val(meta), path(bam), path(bai)
+-    tuple val(meta2), path(fasta)
+-    tuple val(meta3), path(fasta_fai)
++    tuple val(meta2), path(fasta), path(fasta_fai)
+ 
+     output:
+     tuple val(meta), path("*.npz"), emit: npz
+
+'modules/nf-core/wisecondorx/convert/tests/main.nf.test.snap' is unchanged
+Changes in 'wisecondorx/convert/tests/main.nf.test':
+--- modules/nf-core/wisecondorx/convert/tests/main.nf.test
++++ modules/nf-core/wisecondorx/convert/tests/main.nf.test
+@@ -19,8 +19,7 @@
+                     file(params.modules_testdata_base_path + 'genomics/sarscov2/illumina/bam/test.single_end.sorted.bam', checkIfExists: true),
+                     file(params.modules_testdata_base_path + 'genomics/sarscov2/illumina/bam/test.single_end.sorted.bam.bai', checkIfExists: true)
+                 ]
+-                input[1] = [[], []]
+-                input[2] = [[], []]
++                input[1] = [[], [], []]
+                 """
+             }
+         }
+@@ -51,11 +50,7 @@
+ 
+                 input[1] = [
+                     [ id:'test' ],
+-                    file(params.modules_testdata_base_path + 'genomics/homo_sapiens/genome/genome.fasta', checkIfExists: true)
+-                ]
+-
+-                input[2] = [
+-                    [ id:'test' ],
++                    file(params.modules_testdata_base_path + 'genomics/homo_sapiens/genome/genome.fasta', checkIfExists: true),
+                     file(params.modules_testdata_base_path + 'genomics/homo_sapiens/genome/genome.fasta.fai', checkIfExists: true)
+                 ]
+                 """
+@@ -87,8 +82,7 @@
+                     file(params.modules_testdata_base_path + 'genomics/sarscov2/illumina/bam/test.single_end.sorted.bam', checkIfExists: true),
+                     file(params.modules_testdata_base_path + 'genomics/sarscov2/illumina/bam/test.single_end.sorted.bam.bai', checkIfExists: true)
+                 ]
+-                input[1] = [[], []]
+-                input[2] = [[], []]
++                input[1] = [[], [], []]
+                 """
+             }
+         }
+
+'modules/nf-core/wisecondorx/convert/.conda-lock/linux_amd64-bd-dd93194eb6a11e3b_1.txt' is unchanged
+************************************************************

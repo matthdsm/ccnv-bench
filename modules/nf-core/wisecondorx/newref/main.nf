@@ -15,6 +15,7 @@ process WISECONDORX_NEWREF {
 
     output:
     tuple val(meta), path("*.npz"), emit: npz
+    tuple val(meta), path("*_qc.json"), emit: qc_json, optional: true
     tuple val("${task.process}"), val('wisecondorx'), eval("python -c \"import wisecondorx; print(wisecondorx.__version__)\""), emit: versions_wisecondorx, topic: versions
 
     when:
@@ -46,5 +47,6 @@ process WISECONDORX_NEWREF {
 
     """
     touch ${prefix}.npz
+    touch ${prefix}_qc.json
     """
 }

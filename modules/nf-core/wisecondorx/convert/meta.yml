@@ -40,11 +40,6 @@ input:
         description: The reference FASTA file (mandatory when using CRAM files)
         pattern: "*.{fasta,fa,fna}"
         ontologies: []
-  - - meta3:
-        type: map
-        description: |
-          Groovy Map containing reference fasta index meta information
-          e.g. [ id:'test' ]
     - fasta_fai:
         type: file
         description: The index of the reference FASTA file (mandatory when using CRAM files)

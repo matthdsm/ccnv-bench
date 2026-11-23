@@ -1,0 +1,165 @@
+name: "preface_train"
+description: Train a unified FFY and PREFACE ONNX fetal fraction model from aligned reads.
+keywords:
+  - preface
+  - fetal fraction
+  - nips
+  - nipt
+  - onnx
+tools:
+  - "preface":
+      description: "PREdict FetAl ComponEnt (PREFACE) predicts fetal fraction from shallow whole-genome sequencing NIPS data."
+      homepage: "https://github.com/CenterForMedicalGeneticsGhent/PREFACE"
+      documentation: "https://github.com/CenterForMedicalGeneticsGhent/PREFACE"
+      tool_dev_url: "https://github.com/CenterForMedicalGeneticsGhent/PREFACE"
+      doi: "10.1093/bioinformatics/btz585"
+      licence:
+        - "GPL-3.0"
+      identifier: ""
+
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing cohort metadata
+          e.g. `[ id:'preface_model' ]`
+    - samplesheet:
+        type: file
+        description: Cohort YAML or JSON samplesheet consumed by PREFACE
+        pattern: "*.{yaml,yml,json}"
+        ontologies:
+          - edam: "http://edamontology.org/format_3750" # YAML
+          - edam: "http://edamontology.org/format_3464" # JSON
+    - reads:
+        type: file
+        description: Cohort alignment files (BAM/CRAM)
+        pattern: "*.{bam,cram}"
+        ontologies:
+          - edam: "http://edamontology.org/format_2572" # BAM
+          - edam: "http://edamontology.org/format_2573" # CRAM
+    - reads_index:
+        type: file
+        description: Alignment index files for the cohort
+        pattern: "*.{bai,csi,crai}"
+        ontologies: []
+  - - meta2:
+        type: map
+        description: |
+          Groovy Map containing reference FASTA metadata
+          e.g. `[ id:'fasta' ]`
+    - fasta:
+        type: file
+        description: Reference genome FASTA file (required for CRAM decoding)
+        pattern: "*.{fasta,fa,fna}"
+        ontologies:
+          - edam: "http://edamontology.org/format_1929" # FASTA
+    - fasta_index:
+        type: file
+        description: Reference FASTA index file
+        pattern: "*.fai"
+        ontologies: []
+
+output:
+  preface_model:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing cohort metadata
+            e.g. `[ id:'preface_model' ]`
+      - "*.onnx":
+          type: file
+          description: Trained unified PREFACE ONNX model
+          pattern: "*.onnx"
+          ontologies: []
+  samplesheet:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing cohort metadata
+            e.g. `[ id:'preface_model' ]`
+      - "*.samplesheet.{yaml,yml,json}":
+          type: file
+          description: Training samplesheet populated with inferred sex and baseline FFY values
+          pattern: "*.samplesheet.{yaml,yml,json}"
+          ontologies: []
+  training_stats:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing cohort metadata
+            e.g. `[ id:'preface_model' ]`
+      - "*.training_statistics.txt":
+          type: file
+          description: Cross-validation metrics and outlier summary from PREFACE training
+          pattern: "*.training_statistics.txt"
+          ontologies: []
+  ffy_stats:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing cohort metadata
+            e.g. `[ id:'preface_model' ]`
+      - "*.ffy_statistics.txt":
+          type: file
+          description: FFY training summary when training FFY only
+          pattern: "*.ffy_statistics.txt"
+          ontologies: []
+  overall_plot:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing cohort metadata
+            e.g. `[ id:'preface_model' ]`
+      - "*.overall_performance.png":
+          type: file
+          description: Overall PREFACE cross-validation performance and scree plot
+          pattern: "*.overall_performance.png"
+          ontologies: []
+  ffx_plot:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing cohort metadata
+            e.g. `[ id:'preface_model' ]`
+      - "*.FFX.png":
+          type: file
+          description: Chromosome X calibration plot for FFX
+          pattern: "*.FFX.png"
+          ontologies: []
+  training_repeats:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing cohort metadata
+            e.g. `[ id:'preface_model' ]`
+      - "*.training_repeats":
+          type: directory
+          description: Directory containing per-fold cross-validation diagnostic plots
+          pattern: "*.training_repeats"
+  versions_preface:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - preface:
+          type: string
+          description: The name of the tool
+      - preface --version:
+          type: eval
+          description: The expression to obtain the version of the tool
+
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - preface:
+          type: string
+          description: The name of the tool
+      - preface --version:
+          type: eval
+          description: The expression to obtain the version of the tool
+
+authors:
+  - "@matthdsm"
+maintainers:
+  - "@matthdsm"

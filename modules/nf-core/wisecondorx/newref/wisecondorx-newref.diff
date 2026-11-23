@@ -1,0 +1,48 @@
+Changes in component 'nf-core/wisecondorx/newref'
+'modules/nf-core/wisecondorx/newref/environment.yml' is unchanged
+Changes in 'wisecondorx/newref/meta.yml':
+--- modules/nf-core/wisecondorx/newref/meta.yml
++++ modules/nf-core/wisecondorx/newref/meta.yml
+@@ -37,6 +37,18 @@
+           description: The reference NPZ file
+           pattern: "*.{npz}"
+           ontologies: []
++  qc_json:
++    - - meta:
++          type: map
++          description: |
++            Groovy Map containing sample information
++            e.g. [ id:'test', single_end:false ]
++      - "*_qc.json":
++          type: file
++          description: Reference quality control JSON report
++          pattern: "*_qc.json"
++          ontologies:
++            - edam: http://edamontology.org/format_3464 # JSON
+   versions_wisecondorx:
+     - - ${task.process}:
+           type: string
+
+Changes in 'wisecondorx/newref/main.nf':
+--- modules/nf-core/wisecondorx/newref/main.nf
++++ modules/nf-core/wisecondorx/newref/main.nf
+@@ -15,6 +15,7 @@
+ 
+     output:
+     tuple val(meta), path("*.npz"), emit: npz
++    tuple val(meta), path("*_qc.json"), emit: qc_json, optional: true
+     tuple val("${task.process}"), val('wisecondorx'), eval("python -c \"import wisecondorx; print(wisecondorx.__version__)\""), emit: versions_wisecondorx, topic: versions
+ 
+     when:
+@@ -46,5 +47,6 @@
+ 
+     """
+     touch ${prefix}.npz
++    touch ${prefix}_qc.json
+     """
+ }
+
+'modules/nf-core/wisecondorx/newref/tests/main.nf.test.snap' is unchanged
+'modules/nf-core/wisecondorx/newref/tests/main.nf.test' is unchanged
+'modules/nf-core/wisecondorx/newref/.conda-lock/linux_amd64-bd-dd93194eb6a11e3b_1.txt' is unchanged
+************************************************************

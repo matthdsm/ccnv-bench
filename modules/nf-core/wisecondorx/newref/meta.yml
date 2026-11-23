@@ -37,6 +37,18 @@ output:
           description: The reference NPZ file
           pattern: "*.{npz}"
           ontologies: []
+  qc_json:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. [ id:'test', single_end:false ]
+      - "*_qc.json":
+          type: file
+          description: Reference quality control JSON report
+          pattern: "*_qc.json"
+          ontologies:
+            - edam: http://edamontology.org/format_3464 # JSON
   versions_wisecondorx:
     - - ${task.process}:
           type: string

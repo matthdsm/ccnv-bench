@@ -12,8 +12,7 @@ process WISECONDORX_CONVERT {
 
     input:
     tuple val(meta), path(bam), path(bai)
-    tuple val(meta2), path(fasta)
-    tuple val(meta3), path(fasta_fai)
+    tuple val(meta2), path(fasta), path(fasta_fai)
 
     output:
     tuple val(meta), path("*.npz"), emit: npz
