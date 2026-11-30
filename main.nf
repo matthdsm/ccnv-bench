@@ -13,8 +13,7 @@ IMPORT FUNCTIONS / MODULES / SUBWORKFLOWS / WORKFLOWS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
  */
 
-include { TRAIN } from './workflows/train'
-include { PREDICT } from './workflows/predict'
+include { BENCHMARK } from './workflows/benchmark'
 include { PIPELINE_INITIALISATION } from './subworkflows/local/utils_nfcore_ccnv-bench_pipeline'
 include { PIPELINE_COMPLETION } from './subworkflows/local/utils_nfcore_ccnv-bench_pipeline'
 include { getGenomeAttribute } from './subworkflows/local/utils_nfcore_ccnv-bench_pipeline'
@@ -34,66 +33,46 @@ NAMED WORKFLOWS FOR PIPELINE
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
  */
 
-//
-// WORKFLOW: Run main analysis pipeline depending on type of input
-//
 workflow MATTHDSM_CCNVBENCH {
     take:
-    samplesheet // channel: samplesheet read in from --input
+    manifest_cfg
+    pairs_nips
+    pairs_puncture
+    controls_nips
+    controls_blood
+    controls_manifest_file
 
     main:
 
-    def ch_fasta_fai = params.fasta
-        ? channel.value(
-            [[id: 'fasta'], file(params.fasta, checkIfExists: true), file(params.fasta_fai ?: "${params.fasta}.fai", checkIfExists: true)]
-        )
-        : channel.value([[:], [], []])
+    def ch_fasta_fai = manifest_cfg.map { cfg ->
+        cfg.fasta
+            ? [[id: 'fasta'], file(cfg.fasta, checkIfExists: true), cfg.fasta_fai ? file(cfg.fasta_fai, checkIfExists: true) : []]
+            : [[:], [], []]
+    }.first()
 
-    if (params.mode == 'train') {
-        def ch_mappability = params.mappability
-            ? channel.value(
-                [[id: 'mappability'], file(params.mappability, checkIfExists: true)]
-            )
-            : channel.value([[:], []])
+    def ch_mappability = manifest_cfg.map { cfg ->
+        cfg.mappability
+            ? [[id: 'mappability'], file(cfg.mappability, checkIfExists: true)]
+            : [[:], []]
+    }.first()
 
-        def ch_gc
-        if (params.gc) {
-            def gc_file = file(params.gc, checkIfExists: true)
-            def gc_idx = params.gc_index
-                ? file(params.gc_index, checkIfExists: true)
-                : (['.fai', '.tbi', '.csi'].findResult { ext ->
-                    def candidate = file("${params.gc}${ext}")
-                    candidate.exists() ? candidate : null
-                } ?: [])
-            ch_gc = channel.value([[id: 'gc'], gc_file, gc_idx])
-        }
-        else {
-            ch_gc = ch_fasta_fai
-        }
+    def ch_gc = manifest_cfg.map { cfg ->
+        cfg.gc
+            ? [[id: 'gc'], file(cfg.gc, checkIfExists: true), cfg.gc_index ? file(cfg.gc_index, checkIfExists: true) : []]
+            : [[:], [], []]
+    }.first()
 
-        TRAIN(
-            samplesheet,
-            ch_fasta_fai,
-            ch_mappability,
-            ch_gc,
-        )
-    }
-    else if (params.mode == 'predict') {
-        def ch_wcx_model = channel.value([[id: 'wcx_model'], file(params.wcx_model, checkIfExists: true)])
-        def ch_ccnv_model = channel.value([[id: 'ccnv_model'], file(params.ccnv_model, checkIfExists: true)])
-        def ch_preface_model = channel.value([[id: 'preface_model'], file(params.preface_model, checkIfExists: true)])
-
-        PREDICT(
-            samplesheet,
-            ch_fasta_fai,
-            ch_wcx_model,
-            ch_ccnv_model,
-            ch_preface_model,
-        )
-    }
-    else {
-        error("Unsupported mode: '${params.mode}'. Expected 'train' or 'predict'.")
-    }
+    BENCHMARK(
+        manifest_cfg.first(),
+        pairs_nips,
+        pairs_puncture,
+        controls_nips,
+        controls_blood,
+        controls_manifest_file.first(),
+        ch_fasta_fai,
+        ch_mappability,
+        ch_gc,
+    )
 
     //
     // Collate and save software versions
@@ -124,6 +103,7 @@ workflow MATTHDSM_CCNVBENCH {
             newLine: true,
         )
 }
+
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 RUN MAIN WORKFLOW
@@ -131,30 +111,29 @@ RUN MAIN WORKFLOW
  */
 
 workflow {
-    //
-    // SUBWORKFLOW: Run initialisation tasks
-    //
     PIPELINE_INITIALISATION(
         params.version,
         params.validate_params,
         params.monochrome_logs,
         args,
         params.outdir,
-        params.input,
+        params.benchmark_manifest,
+        params.pairs_manifest,
+        params.controls_manifest,
         params.help,
         params.help_full,
         params.show_hidden,
     )
 
-    //
-    // WORKFLOW: Run main workflow
-    //
     MATTHDSM_CCNVBENCH(
-        PIPELINE_INITIALISATION.out.samplesheet
+        PIPELINE_INITIALISATION.out.manifest_cfg,
+        PIPELINE_INITIALISATION.out.pairs_nips,
+        PIPELINE_INITIALISATION.out.pairs_puncture,
+        PIPELINE_INITIALISATION.out.controls_nips,
+        PIPELINE_INITIALISATION.out.controls_blood,
+        PIPELINE_INITIALISATION.out.controls_manifest_file,
     )
-    //
-    // SUBWORKFLOW: Run completion tasks
-    //
+
     PIPELINE_COMPLETION(
         params.monochrome_logs
     )

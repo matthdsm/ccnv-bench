@@ -4,92 +4,62 @@
 [![GitHub Actions Linting Status](https://github.com/matthdsm/ccnv-bench/actions/workflows/linting.yml/badge.svg)](https://github.com/matthdsm/ccnv-bench/actions/workflows/linting.yml)
 [![nf-test](https://img.shields.io/badge/unit_tests-nf--test-337ab7.svg)](https://www.nf-test.com)
 
-[![Nextflow](https://img.shields.io/badge/version-%E2%89%A525.10.4-green?style=flat&logo=nextflow&logoColor=white&color=%230DC09D&link=https%3A%2F%2Fnextflow.io)](https://www.nextflow.io/)
+[![Nextflow](https://img.shields.io/badge/version-%E2%89%A525.10.4-green?style=flat&logo=nextflow&logoColor=white&color=%230DC09D&link=https%3A%2F%2Fnextflow.io)](https://nextflow.io/)
 [![nf-core template version](https://img.shields.io/badge/nf--core_template-4.2.2-green?style=flat&logo=nfcore&logoColor=white&color=%2324B064&link=https%3A%2F%2Fnf-co.re)](https://github.com/nf-core/tools/releases/tag/4.2.2)
 [![run with docker](https://img.shields.io/badge/run%20with-docker-0db7ed?labelColor=000000&logo=docker)](https://www.docker.com/)
 
 ## Introduction
 
-**matthdsm/ccnv-bench** is a Nextflow pipeline for non-invasive prenatal screening (NIPS) benchmarking across `WisecondorX`, `PREFACE`, and `ccnv`. The pipeline supports two modes: `train` builds cohort reference models, and `predict` runs per-sample CNV, fetal sex, and fetal fraction inference.
+**matthdsm/ccnv-bench** is a manifest-driven Nextflow DSL2 pipeline running the four-way paired non-invasive prenatal screening (`NIPS`) and confirmatory puncture benchmark across `WisecondorX` and `ccnv`.
 
-- In `train` mode, the pipeline converts input alignments with `WisecondorX` (`convert`) and `ccnv` (`extract`), then builds a 100 kb `WisecondorX` NIPT reference (`--nipt --binsize 100000`), a native prenatal `ccnv` reference (`--mode prenatal`), and a unified `PREFACE` ONNX model (`--binsize 100000 --ffy-binsize 5000`).
-- In `predict` mode, the pipeline extracts per-sample `.npz` and `.ccnv` profiles first, then runs `WisecondorX`, `PREFACE`, and prenatal `ccnv` inference using pre-trained models.
+- **Single-pass extraction & pre-converted ingestion:** Extracts `5 kb` `.ccnv` profiles (`CCNV_EXTRACT_5KB`) and `WisecondorX` `.npz` profiles (`WISECONDORX_CONVERT`) once per unique alignment across clinical pairs and non-quarantined controls, or reads pre-converted `.ccnv` and `.npz` files directly without requiring `BAM`/`CRAM` inputs. Both `pairs_manifest.tsv` (`nips_ccnv_path`, `nips_npz_path`, `puncture_ccnv_path`, `puncture_npz_path`, plus optional `nips_arm2_ccnv_path` / `puncture_arm2_ccnv_path` when `B_WX % 5000 != 0`) and `controls_manifest.tsv` (`ccnv_path`, `npz_path`, plus optional `arm2_ccnv_path` when `B_WX % 5000 != 0`) accept alignments, pre-converted profiles, or a mix per sample and tool.
+- **Pre-CV sex inference and stratified CV:** `ASSIGN_CV_FOLDS` excludes `quarantined` controls, infers missing control sex from clean `5 kb` `chrY`/autosomal depth ratios, checks `GRCh38` contig equality, and produces deterministic `5`-fold (`5fold`) or `80/20` (`holdout_80_20`) sex-stratified splits (or `none` for full-cohort references only).
+- **Dual-arm references with QC gating:** Builds full (`100%`) and CV-fold references across `WisecondorX` (`WISECONDORX_NEWREF`) and dual-arm `ccnv` (`Arm 1` `5 kb` vs. `Arm 2` matched `B_WX`; gated via `CCNV_REF_QC` checking `overall_verdict` in `{"PASS", "WARN"}`).
+- **Blinded inference:** Evaluates Stratum 1/2 pairs against full references and held-out CV controls against fold references, keeping `ccnv` germline punctures scoped to autosomes, focal sex-chromosome structural variants, and binary sex.
 
 ## Usage
 
 > [!NOTE]
-> If you are new to Nextflow and nf-core, please refer to [this page](https://nf-co.re/docs/get_started/environment_setup/overview) on how to set-up Nextflow.
+> New Nextflow and nf-core users can follow [this setup guide](https://nf-co.re/docs/get_started/environment_setup/overview) to install and configure Nextflow.
 
-Prepare a JSON, YAML, CSV, or TSV samplesheet matching `assets/schema_input.json`. An example JSON samplesheet (`assets/samplesheet.json`) looks like this:
-
-```json
-[
-  {
-    "sample": "SAMPLE_01",
-    "reads": "/path/to/SAMPLE_01.cram",
-    "reads_index": "/path/to/SAMPLE_01.cram.crai",
-    "sex": "M"
-  },
-  {
-    "sample": "SAMPLE_02",
-    "reads": "/path/to/SAMPLE_02.cram",
-    "reads_index": "/path/to/SAMPLE_02.cram.crai"
-  }
-]
-```
-
-The `sex` column records optional fetal sex (`M` or `F`). It applies only in `train` mode and is ignored in `predict` mode. All alignment files must use unique sample identifiers, and in `train` mode must use unique filenames to avoid staging collisions in `PREFACE`.
-
-Run `train` mode to build cohort references and models (supplying `--fasta` for CRAM inputs, which also acts as the default `--gc` track for `ccnv` unless `--gc` is provided):
+Supply the three manifests defined by `benchmark_manifest_template.yaml`, `assets/schema_pairs.json`, and `assets/schema_controls.json`:
 
 ```bash
 nextflow run matthdsm/ccnv-bench \
    -profile docker \
-   --mode train \
-   --input samplesheet.json \
-   --fasta genome.fa \
-   --mappability mappability.bw \
-   --outdir results_train
+   --benchmark_manifest benchmark_manifest.yaml \
+   --pairs_manifest pairs_manifest.tsv \
+   --controls_manifest controls_manifest.tsv \
+   --outdir results_benchmark
 ```
 
-Run `predict` mode using trained models from each tool:
-
-```bash
-nextflow run matthdsm/ccnv-bench \
-   -profile docker \
-   --mode predict \
-   --input samplesheet.json \
-   --fasta genome.fa \
-   --wcx_model results_train/reference/wisecondorx/wisecondorx_reference.npz \
-   --ccnv_model results_train/reference/ccnv/ccnv_reference.ccnv \
-   --preface_model results_train/reference/preface/preface_model.onnx \
-   --outdir results_predict
-```
+Optional overrides include `--cv_mode <5fold|holdout_80_20|none>`, `--wx_nips_binsize`, `--wx_punc_binsize`, `--fasta`, `--mappability`, `--gc`, `--wcx_plot`, `--ccnv_container`, and `--wcx_container`.
 
 > [!WARNING]
-> Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/running/run-pipelines#using-parameter-files).
+> Pass pipeline parameters on the CLI or via Nextflow `-params-file`. Custom config files passed with `-c` configure execution settings _**except parameters**_; see [Nextflow parameter file docs](https://nf-co.re/docs/running/run-pipelines#using-parameter-files).
 
 > [!IMPORTANT]
-> Only Docker (`-profile docker`) is supported. Combine `-profile docker,emulate_amd64` on Apple Silicon hosts for `quay.io/cmgg/preface:0.2.0`.
+> `ccnv` processes default to `ghcr.io/matthdsm/ccnv:latest` (overridden or `@sha256`-pinned via `containers.*` in `benchmark_manifest.yaml`).
 
 ### Output layout
 
-Intermediate extracted files (`.npz` from `WISECONDORX_CONVERT` and `.ccnv` from `CCNV_EXTRACT`) are omitted from the published output directory.
+Intermediate extracted sample files (`.npz` and sample `.ccnv`) are not published:
 
-- Train outputs publish under `<outdir>/reference/<tool>/` (`wisecondorx`, `ccnv`, and `preface`).
-- Predict outputs publish under `<outdir>/<sample>/<tool>/` (`wisecondorx`, `ccnv`, and `preface`).
+- `metadata/` — `cv_folds_<cohort>.tsv` and `control_sex_<cohort>.tsv`.
+- `reference/<tissue>/<split>/[<arm>/]<tool>/` — Built references and `*_qc.json` (`<tissue>` in `nips`/`puncture`, `<split>` in `full`/`fold_1..5`/`holdout_80_20`, `<arm>` in `arm1`/`arm2` for `ccnv`).
+- `predictions/<role>/<tissue>/<split>/[<arm>/]<tool>/<sample_id>/` — Per-sample predictions (`<role>` in `pair`/`control_cv`), preventing filename collisions across arms and folds.
 
 ## Credits
 
-matthdsm/ccnv-bench was originally written by Matthias De Smet.
+Matthias De Smet wrote `matthdsm/ccnv-bench`.
 
 ## Contributions and Support
 
-If you would like to contribute to this pipeline, please open an issue or pull request on GitHub.
+To contribute to this pipeline, open an issue or pull request on GitHub.
 
 ## Citations
 
-This pipeline uses code and infrastructure developed and maintained by the [nf-core](https://nf-co.re) community, reused here under the [MIT license](https://github.com/nf-core/tools/blob/main/LICENSE).
+This pipeline uses code and infrastructure maintained by the [nf-core](https://nf-co.re) community under the [MIT license](https://github.com/nf-core/tools/blob/main/LICENSE).
 
 > **The nf-core framework for community-curated bioinformatics pipelines.**
 >

@@ -1,0 +1,56 @@
+name: "ccnv_refqc"
+description: Run ccnv ref-qc on a built reference Parquet file and enforce allowed overall_verdict values.
+keywords:
+  - ccnv
+  - qc
+  - reference
+tools:
+  - "ccnv":
+      description: "Copy-number analysis for whole-genome sequencing"
+      homepage: "https://github.com/matthdsm/ccnv"
+      documentation: "https://github.com/matthdsm/ccnv"
+      tool_dev_url: "https://github.com/matthdsm/ccnv"
+      licence:
+        - "AGPL-3.0-or-later"
+      identifier: ""
+
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing reference identifier
+          e.g. `[ id:'nips_arm1_full' ]`
+    - reference_ccnv:
+        type: file
+        description: Built ccnv reference Parquet file (.ccnv)
+        pattern: "*.ccnv"
+
+output:
+  ccnv:
+    - - meta:
+          type: map
+          description: Reference metadata map
+      - "${reference_ccnv}":
+          type: file
+          description: Verified ccnv reference Parquet file passing ref-qc gate
+          pattern: "*.ccnv"
+  qc_json:
+    - - meta:
+          type: map
+          description: Reference metadata map
+      - "*_qc.json":
+          type: file
+          description: Reference QC JSON report written by ccnv ref-qc
+          pattern: "*_qc.json"
+  versions_ccnv:
+    - - "${task.process}":
+          type: string
+      - "ccnv":
+          type: string
+      - "ccnv --version":
+          type: eval
+
+authors:
+  - "@matthdsm"
+maintainers:
+  - "@matthdsm"

@@ -1,0 +1,149 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/matthdsm/ccnv-bench/master/assets/schema_pairs.json",
+    "title": "matthdsm/ccnv-bench pipeline - params.pairs_manifest schema",
+    "description": "Schema for anonymized singleton NIPS-puncture pairs provided via --pairs_manifest (accepts BAM/CRAM alignments and/or pre-converted .ccnv and WisecondorX .npz files per tissue)",
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "pair_id": {
+                "type": "string",
+                "pattern": "^\\S+$",
+                "unique": true,
+                "description": "Unique anonymized singleton pregnancy pair identifier.",
+                "errorMessage": "pair_id must be a non-empty unique identifier without spaces.",
+                "meta": ["pair_id"]
+            },
+            "pregnancy_id": {
+                "type": "string",
+                "pattern": "^\\S+$",
+                "unique": true,
+                "description": "Unique anonymized pregnancy identifier enforcing one draw per pregnancy.",
+                "errorMessage": "pregnancy_id must be a unique non-empty identifier without spaces.",
+                "meta": ["pregnancy_id"]
+            },
+            "stratum": {
+                "type": "string",
+                "enum": ["positive_nips", "inconclusive_nips"],
+                "description": "Clinical study stratum ('positive_nips' or 'inconclusive_nips').",
+                "meta": ["stratum"]
+            },
+            "nips_sample_id": {
+                "type": "string",
+                "pattern": "^\\S+$",
+                "unique": true,
+                "description": "Unique anonymized NIPS plasma sample identifier.",
+                "meta": ["nips_sample_id"]
+            },
+            "nips_alignment_path": {
+                "type": "string",
+                "pattern": "^\\S+\\.(b|cr)am$",
+                "format": "file-path",
+                "exists": true,
+                "description": "Optional path to paired-end GRCh38 NIPS BAM or CRAM alignment (required unless pre-converted NIPS .ccnv and .npz are both supplied)."
+            },
+            "nips_index_path": {
+                "type": "string",
+                "pattern": "^\\S+\\.(b|cr)am\\.(bai|csi|crai)$",
+                "format": "file-path",
+                "exists": true,
+                "description": "Optional path to NIPS BAM/CRAM index (.bai, .csi, or .crai)."
+            },
+            "nips_ccnv_path": {
+                "type": "string",
+                "pattern": "^\\S+\\.ccnv$",
+                "format": "file-path",
+                "exists": true,
+                "description": "Optional path to pre-converted 5 kb NIPS .ccnv bin-count file."
+            },
+            "nips_npz_path": {
+                "type": "string",
+                "pattern": "^\\S+\\.npz$",
+                "format": "file-path",
+                "exists": true,
+                "description": "Optional path to pre-converted WisecondorX NIPS .npz file."
+            },
+            "nips_arm2_ccnv_path": {
+                "type": "string",
+                "pattern": "^\\S+\\.ccnv$",
+                "format": "file-path",
+                "exists": true,
+                "description": "Optional path to pre-converted Arm 2 (B_WX_NIPS) NIPS .ccnv file when clinical bin width is not divisible by 5,000 bp."
+            },
+            "puncture_sample_id": {
+                "type": "string",
+                "pattern": "^\\S+$",
+                "unique": true,
+                "description": "Unique anonymized invasive puncture sample identifier.",
+                "meta": ["puncture_sample_id"]
+            },
+            "puncture_alignment_path": {
+                "type": "string",
+                "pattern": "^\\S+\\.(b|cr)am$",
+                "format": "file-path",
+                "exists": true,
+                "description": "Optional path to paired-end GRCh38 puncture BAM or CRAM alignment (required unless pre-converted puncture .ccnv and .npz are both supplied)."
+            },
+            "puncture_index_path": {
+                "type": "string",
+                "pattern": "^\\S+\\.(b|cr)am\\.(bai|csi|crai)$",
+                "format": "file-path",
+                "exists": true,
+                "description": "Optional path to puncture BAM/CRAM index (.bai, .csi, or .crai)."
+            },
+            "puncture_ccnv_path": {
+                "type": "string",
+                "pattern": "^\\S+\\.ccnv$",
+                "format": "file-path",
+                "exists": true,
+                "description": "Optional path to pre-converted 5 kb puncture .ccnv bin-count file."
+            },
+            "puncture_npz_path": {
+                "type": "string",
+                "pattern": "^\\S+\\.npz$",
+                "format": "file-path",
+                "exists": true,
+                "description": "Optional path to pre-converted WisecondorX puncture .npz file."
+            },
+            "puncture_arm2_ccnv_path": {
+                "type": "string",
+                "pattern": "^\\S+\\.ccnv$",
+                "format": "file-path",
+                "exists": true,
+                "description": "Optional path to pre-converted Arm 2 (B_WX_PUNC) puncture .ccnv file when clinical bin width is not divisible by 5,000 bp."
+            },
+            "puncture_tissue": {
+                "type": "string",
+                "enum": ["amniocentesis", "cvs", "unknown"],
+                "description": "Invasive puncture tissue origin.",
+                "meta": ["puncture_tissue"]
+            },
+            "draw_index": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 1,
+                "description": "Maternal blood draw index (>= 1).",
+                "meta": ["draw_index"]
+            },
+            "gestation": {
+                "type": "string",
+                "enum": ["singleton"],
+                "default": "singleton",
+                "description": "Gestation count; only singleton pregnancies are permitted.",
+                "errorMessage": "Twin and higher-order pregnancies are excluded (gestation must be 'singleton').",
+                "meta": ["gestation"]
+            }
+        },
+        "required": [
+            "pair_id",
+            "pregnancy_id",
+            "stratum",
+            "nips_sample_id",
+            "puncture_sample_id",
+            "puncture_tissue",
+            "draw_index",
+            "gestation"
+        ]
+    }
+}
