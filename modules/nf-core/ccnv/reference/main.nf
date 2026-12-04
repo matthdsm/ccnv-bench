@@ -2,7 +2,7 @@ process CCNV_REFERENCE {
     tag "$meta.id"
     label 'process_high'
 
-    container "https://ghcr.io/matthdsm/ccnv:1.3.0"
+    container "ghcr.io/matthdsm/ccnv:1.3.0"
 
     input:
     tuple val(meta), path(cohort_yaml), path(cohort_ccnv), path(fasta), path(fai)

@@ -6,7 +6,7 @@ process WISECONDORX_NEWREF {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "https://ghcr.io/centerformedicalgeneticsghent/wisecondorx:1.3.3"
+    container "ghcr.io/centerformedicalgeneticsghent/wisecondorx:1.3.3"
 
     input:
     tuple val(meta), path(inputs)

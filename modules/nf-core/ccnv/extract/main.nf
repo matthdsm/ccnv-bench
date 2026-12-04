@@ -3,7 +3,7 @@ process CCNV_EXTRACT {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "https://ghcr.io/matthdsm/ccnv:1.3.0"
+    container "ghcr.io/matthdsm/ccnv:1.3.0"
 
     input:
     tuple val(meta), path(reads), path(reads_index)

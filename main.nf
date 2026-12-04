@@ -38,9 +38,6 @@ workflow MATTHDSM_CCNVBENCH {
     manifest_cfg
     pairs_nips
     pairs_puncture
-    controls_nips
-    controls_blood
-    controls_manifest_file
 
     main:
 
@@ -48,30 +45,58 @@ workflow MATTHDSM_CCNVBENCH {
         cfg.fasta
             ? [[id: 'fasta'], file(cfg.fasta, checkIfExists: true), cfg.fasta_fai ? file(cfg.fasta_fai, checkIfExists: true) : []]
             : [[:], [], []]
-    }.first()
+    }
 
-    def ch_mappability = manifest_cfg.map { cfg ->
-        cfg.mappability
-            ? [[id: 'mappability'], file(cfg.mappability, checkIfExists: true)]
-            : [[:], []]
-    }.first()
+    def ch_ccnv_refs = manifest_cfg.flatMap { cfg ->
+        [
+            [
+                [
+                    id: 'ccnv_nips_ref',
+                    tissue: 'nips',
+                    ccnv_container: cfg.ccnv_container,
+                    allowed_verdicts: cfg.allowed_verdicts,
+                ],
+                file(cfg.ccnv_nips_ref, checkIfExists: true),
+            ],
+            [
+                [
+                    id: 'ccnv_puncture_ref',
+                    tissue: 'puncture',
+                    ccnv_container: cfg.ccnv_container,
+                    allowed_verdicts: cfg.allowed_verdicts,
+                ],
+                file(cfg.ccnv_punc_ref, checkIfExists: true),
+            ],
+        ]
+    }
 
-    def ch_gc = manifest_cfg.map { cfg ->
-        cfg.gc
-            ? [[id: 'gc'], file(cfg.gc, checkIfExists: true), cfg.gc_index ? file(cfg.gc_index, checkIfExists: true) : []]
-            : [[:], [], []]
-    }.first()
+    def ch_wcx_refs = manifest_cfg.flatMap { cfg ->
+        [
+            [
+                [
+                    id: 'wcx_nips_ref',
+                    tissue: 'nips',
+                    wcx_container: cfg.wcx_container,
+                ],
+                file(cfg.wcx_nips_ref, checkIfExists: true),
+            ],
+            [
+                [
+                    id: 'wcx_puncture_ref',
+                    tissue: 'puncture',
+                    wcx_container: cfg.wcx_container,
+                ],
+                file(cfg.wcx_punc_ref, checkIfExists: true),
+            ],
+        ]
+    }
 
     BENCHMARK(
-        manifest_cfg.first(),
         pairs_nips,
         pairs_puncture,
-        controls_nips,
-        controls_blood,
-        controls_manifest_file.first(),
+        ch_ccnv_refs,
+        ch_wcx_refs,
         ch_fasta_fai,
-        ch_mappability,
-        ch_gc,
     )
 
     //
@@ -119,7 +144,6 @@ workflow {
         params.outdir,
         params.benchmark_manifest,
         params.pairs_manifest,
-        params.controls_manifest,
         params.help,
         params.help_full,
         params.show_hidden,
@@ -129,9 +153,6 @@ workflow {
         PIPELINE_INITIALISATION.out.manifest_cfg,
         PIPELINE_INITIALISATION.out.pairs_nips,
         PIPELINE_INITIALISATION.out.pairs_puncture,
-        PIPELINE_INITIALISATION.out.controls_nips,
-        PIPELINE_INITIALISATION.out.controls_blood,
-        PIPELINE_INITIALISATION.out.controls_manifest_file,
     )
 
     PIPELINE_COMPLETION(

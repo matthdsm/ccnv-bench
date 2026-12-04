@@ -6,7 +6,7 @@ process WISECONDORX_CONVERT {
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container "https://ghcr.io/centerformedicalgeneticsghent/wisecondorx:1.3.3"
+    container "ghcr.io/centerformedicalgeneticsghent/wisecondorx:1.3.3"
 
 
     input:

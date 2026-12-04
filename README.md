@@ -10,44 +10,42 @@
 
 ## Introduction
 
-**matthdsm/ccnv-bench** is a manifest-driven Nextflow DSL2 pipeline running the four-way paired non-invasive prenatal screening (`NIPS`) and confirmatory puncture benchmark across `WisecondorX` and `ccnv`.
+**matthdsm/ccnv-bench** is a pure Nextflow DSL2 benchmarking pipeline evaluating paired non-invasive prenatal screening (`NIPS`) plasma and confirmatory invasive puncture samples across `ccnv` and `WisecondorX` against pre-built references.
 
-- **Single-pass extraction & pre-converted ingestion:** Extracts `5 kb` `.ccnv` profiles (`CCNV_EXTRACT_5KB`) and `WisecondorX` `.npz` profiles (`WISECONDORX_CONVERT`) once per unique alignment across clinical pairs and non-quarantined controls, or reads pre-converted `.ccnv` and `.npz` files directly without requiring `BAM`/`CRAM` inputs. Both `pairs_manifest.tsv` (`nips_ccnv_path`, `nips_npz_path`, `puncture_ccnv_path`, `puncture_npz_path`, plus optional `nips_arm2_ccnv_path` / `puncture_arm2_ccnv_path` when `B_WX % 5000 != 0`) and `controls_manifest.tsv` (`ccnv_path`, `npz_path`, plus optional `arm2_ccnv_path` when `B_WX % 5000 != 0`) accept alignments, pre-converted profiles, or a mix per sample and tool.
-- **Pre-CV sex inference and stratified CV:** `ASSIGN_CV_FOLDS` excludes `quarantined` controls, infers missing control sex from clean `5 kb` `chrY`/autosomal depth ratios, checks `GRCh38` contig equality, and produces deterministic `5`-fold (`5fold`) or `80/20` (`holdout_80_20`) sex-stratified splits (or `none` for full-cohort references only).
-- **Dual-arm references with QC gating:** Builds full (`100%`) and CV-fold references across `WisecondorX` (`WISECONDORX_NEWREF`) and dual-arm `ccnv` (`Arm 1` `5 kb` vs. `Arm 2` matched `B_WX`; gated via `CCNV_REF_QC` checking `overall_verdict` in `{"PASS", "WARN"}`).
-- **Blinded inference:** Evaluates Stratum 1/2 pairs against full references and held-out CV controls against fold references, keeping `ccnv` germline punctures scoped to autosomes, focal sex-chromosome structural variants, and binary sex.
+- **Pre-converted ingestion with optional extraction:** Accepts pre-converted `5 kb` `.ccnv` (`nips_ccnv_path`, `puncture_ccnv_path`) and `WisecondorX` `.npz` (`nips_npz_path`, `puncture_npz_path`) profiles directly, running `CCNV_EXTRACT` or `WISECONDORX_CONVERT` only for samples missing a pre-converted file.
+- **Pre-built reference gating:** Consumes pre-built `ccnv` (`.ccnv`) and `WisecondorX` (`.npz`) references for NIPS and puncture compartments, auditing both `ccnv` references via `CCNV_REF_QC` (`overall_verdict` in `{"PASS", "WARN"}`) before inference.
+- **Blinded four-way inference:** Runs `CCNV_PREDICT` (`--mode prenatal --no-twins` for NIPS; `--mode germline --sex autosomal` for puncture) and `WISECONDORX_PREDICT` (`--bed`) across all paired samples.
 
 ## Usage
 
 > [!NOTE]
 > New Nextflow and nf-core users can follow [this setup guide](https://nf-co.re/docs/get_started/environment_setup/overview) to install and configure Nextflow.
 
-Supply the three manifests defined by `benchmark_manifest_template.yaml`, `assets/schema_pairs.json`, and `assets/schema_controls.json`:
+Supply `--pairs_manifest` (matching `assets/schema_pairs.json`) and pre-built references via CLI parameters or `--benchmark_manifest`:
 
 ```bash
 nextflow run matthdsm/ccnv-bench \
    -profile docker \
-   --benchmark_manifest benchmark_manifest.yaml \
    --pairs_manifest pairs_manifest.tsv \
-   --controls_manifest controls_manifest.tsv \
+   --ccnv_nips_ref GRCh38_nips_100kb_ref.ccnv \
+   --ccnv_punc_ref GRCh38_germline_100kb_ref.ccnv \
+   --wcx_nips_ref GRCh38_nips_100kb_ref.npz \
+   --wcx_punc_ref GRCh38_germline_100kb_ref.npz \
+   --fasta GRCh38-hs38d1.fa \
    --outdir results_benchmark
 ```
 
-Optional overrides include `--cv_mode <5fold|holdout_80_20|none>`, `--wx_nips_binsize`, `--wx_punc_binsize`, `--fasta`, `--mappability`, `--gc`, `--wcx_plot`, `--ccnv_container`, and `--wcx_container`.
-
-> [!WARNING]
-> Pass pipeline parameters on the CLI or via Nextflow `-params-file`. Custom config files passed with `-c` configure execution settings _**except parameters**_; see [Nextflow parameter file docs](https://nf-co.re/docs/running/run-pipelines#using-parameter-files).
+Optional overrides include `--benchmark_manifest`, `--fasta_fai`, `--wcx_zscore`, `--wcx_plot`, `--ccnv_container`, and `--wcx_container`. `--fasta` is required only when CRAM inputs require extraction or conversion.
 
 > [!IMPORTANT]
-> `ccnv` processes default to `ghcr.io/matthdsm/ccnv:latest` (overridden or `@sha256`-pinned via `containers.*` in `benchmark_manifest.yaml`).
+> Default containers are `ghcr.io/matthdsm/ccnv:1.3.0` and `ghcr.io/centerformedicalgeneticsghent/wisecondorx:1.3.3` (overridden or `@sha256`-pinned via `containers.*` in `benchmark_manifest.yaml`).
 
 ### Output layout
 
 Intermediate extracted sample files (`.npz` and sample `.ccnv`) are not published:
 
-- `metadata/` — `cv_folds_<cohort>.tsv` and `control_sex_<cohort>.tsv`.
-- `reference/<tissue>/<split>/[<arm>/]<tool>/` — Built references and `*_qc.json` (`<tissue>` in `nips`/`puncture`, `<split>` in `full`/`fold_1..5`/`holdout_80_20`, `<arm>` in `arm1`/`arm2` for `ccnv`).
-- `predictions/<role>/<tissue>/<split>/[<arm>/]<tool>/<sample_id>/` — Per-sample predictions (`<role>` in `pair`/`control_cv`), preventing filename collisions across arms and folds.
+- `ref_qc/ccnv/<tissue>/` — `CCNV_REF_QC` audit JSON for supplied NIPS and puncture `ccnv` references.
+- `predictions/<tissue>/<tool>/<sample_id>/` — Per-sample predictions (`<tissue>` in `nips`/`puncture`, `<tool>` in `ccnv`/`wisecondorx`).
 
 ## Credits
 

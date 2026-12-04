@@ -9,22 +9,16 @@ Initial release of matthdsm/ccnv-bench, created with the [nf-core](https://nf-co
 
 ### `Added`
 
-- Manifest-driven `BENCHMARK` workflow accepting `--benchmark_manifest`, `--pairs_manifest` (`assets/schema_pairs.json`), and `--controls_manifest` (`assets/schema_controls.json`)
-- Direct ingestion of pre-converted `.ccnv` (`5 kb` plus optional Arm 2 `B_WX` `*_arm2_ccnv_path` / `arm2_ccnv_path`) and `WisecondorX` `.npz` files across both `pairs_manifest.tsv` and `controls_manifest.tsv`, bypassing alignment extraction per sample and tool when provided
-- Dual-arm reference building and inference (`Arm 1` `5 kb` vs. `Arm 2` matched `B_WX`, reusing single-pass `5 kb` `.ccnv` extractions or extracting directly when non-divisible by `5,000 bp`)
-- Pre-CV sex inference and stratified `5fold` / `holdout_80_20` / `none` splitting (`ASSIGN_CV_FOLDS` + `bin/assign_cv_folds.py`)
-- Reference QC verdict gating (`CCNV_REF_QC`) requiring `overall_verdict` in `{"PASS", "WARN"}` before prediction
-- Default `ghcr.io/matthdsm/ccnv:latest` container configuration and freeze-time `@sha256` digest pinning support via `benchmark_manifest.yaml`
-- NIPS `train` and `predict` pipeline workflows across `WisecondorX` and `ccnv`
-- Parameter and BAM/CRAM samplesheet validation (`assets/schema_input.json` and `nextflow_schema.json`) with optional fetal `sex` in `train` mode
-- Patch for `nf-core/wisecondorx/newref` to emit optional `*_qc.json` reference QC reports
-- Separate output publishing under `<outdir>/reference/<tool>/` for `train` and `<outdir>/<sample>/<tool>/` for `predict`
+- Pure `BENCHMARK` workflow evaluating paired NIPS and puncture cohorts against pre-built `ccnv` (`.ccnv`) and `WisecondorX` (`.npz`) references via `--pairs_manifest` (`assets/schema_pairs.json`) and optional `--benchmark_manifest`
+- Direct ingestion of pre-converted `.ccnv` and `WisecondorX` `.npz` files in `pairs_manifest.tsv`, running `CCNV_EXTRACT` or `WISECONDORX_CONVERT` only when pre-converted profiles are omitted
+- Reference QC verdict gating (`CCNV_REF_QC`) requiring `overall_verdict` in `{"PASS", "WARN"}` before `ccnv` prediction
+- Default `ghcr.io/matthdsm/ccnv:1.3.0` and `ghcr.io/centerformedicalgeneticsghent/wisecondorx:1.3.3` container configuration and `@sha256` digest pinning via `benchmark_manifest.yaml`
 
 ### `Fixed`
 
-- Synchronised `nextflow.config` and `nextflow_schema.json` parameters and removed stale FASTQ boilerplate in `PIPELINE_INITIALISATION`
+- Synchronised `nextflow.config` and `nextflow_schema.json` parameters and removed legacy standalone `train`/`predict` workflows and in-pipeline reference building
+- Fixed `CCNV_REF_QC` module path, container image, and `ccnv 1.3.0` stage-tagged `*.ccnv.ref_qc.json` output handling
 - Patched `nf-core/wisecondorx/convert` metadata and tests to match the combined `[meta, fasta, fasta_fai]` input tuple
-- Fixed channel arities, deterministic cohort sorting, and `WISECONDORX_CONVERT` thread limiting (`--threads ${task.cpus}`)
 
 ### `Dependencies`
 

@@ -3,7 +3,7 @@ process CCNV_PREDICT {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "https://ghcr.io/matthdsm/ccnv:1.3.0"
+    container "ghcr.io/matthdsm/ccnv:1.3.0"
 
 
     input:

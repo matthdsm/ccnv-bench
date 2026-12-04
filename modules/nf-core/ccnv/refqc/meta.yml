@@ -1,5 +1,5 @@
 name: "ccnv_refqc"
-description: Run ccnv ref-qc on a built reference Parquet file and enforce allowed overall_verdict values.
+description: Run ccnv ref-qc on a reference Parquet file and emit its QC JSON report.
 keywords:
   - ccnv
   - qc
@@ -26,14 +26,6 @@ input:
         pattern: "*.ccnv"
 
 output:
-  ccnv:
-    - - meta:
-          type: map
-          description: Reference metadata map
-      - "${reference_ccnv}":
-          type: file
-          description: Verified ccnv reference Parquet file passing ref-qc gate
-          pattern: "*.ccnv"
   qc_json:
     - - meta:
           type: map
