@@ -2,7 +2,7 @@ process CCNV_REF_QC {
     tag "$meta.id"
     label 'process_single'
 
-    container "${task.ext.container ?: 'ghcr.io/matthdsm/ccnv:latest'}"
+    container "https://ghcr.io/centerformedicalgeneticsghent/wisecondorx:1.3.3"
 
     input:
     tuple val(meta), path(reference_ccnv)
