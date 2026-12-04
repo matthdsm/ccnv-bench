@@ -1,6 +1,6 @@
 # Pre-registration: Five-Way Paired NIPS and Confirmatory Puncture Benchmark (100 kb Matched Grid)
 
-**Frozen at commit:** <pending prereg.sh freeze>
+**Frozen at commit:** 1ff85c9e7d216d4fbb7b891cbb4f6693a40946e3
 **Analysis plan:** `docs/science-superpowers/plans/2026-12-04-five-way-benchmark-analysis-plan.md` (archived in `masters_dissertation`)
 **Benchmark workflow commit:** `matthdsm/ccnv-bench@31e126e`
 **Tool containers (digest-pinned):**
